@@ -1,4 +1,4 @@
-	
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -17,55 +17,120 @@ body {
     text-align: center;
 }
 
-h2 { color: #55ddff; }
+h1, h2 { color: #55ddff; }
 
 canvas {
     display: block;
-    margin: auto;
+    margin: 10px auto;
     background: #080d24;
     border: 2px solid #285b91;
-    max-width: 100%;
     border-radius: 12px;
+    max-width: 100%;
 }
 
 button {
     background: #176bba;
     color: white;
     border: 0;
-    padding: 15px 30px;
-    margin: 10px;
+    padding: 14px 28px;
+    margin: 8px;
     border-radius: 12px;
-    font-size: 20px;
+    font-size: 19px;
+    cursor: pointer;
     touch-action: none;
 }
 
-.controls {
-    display: flex;
+button:active {
+    background: #35aaff;
+}
+
+#menu {
+    margin: 25px auto;
+    padding: 25px 15px;
+    max-width: 360px;
+    border: 2px solid #285b91;
+    border-radius: 18px;
+    background: #0b1633;
+}
+
+#menu h1 {
+    font-size: 32px;
+}
+
+#menu p {
+    color: #c9eaff;
+    line-height: 1.8;
+}
+
+#controls {
+    display: none;
     justify-content: center;
     gap: 30px;
+}
+
+.hidden {
+    display: none !important;
+}
+
+#score {
+    font-size: 20px;
+    color: #55ddff;
 }
 </style>
 </head>
 
 <body>
 
-<h2>🚀 مهمة النجاة</h2>
-<p>النقاط: <span id="score">0</span></p>
+<h1>🚀 مهمة النجاة</h1>
 
-<canvas id="game" width="360" height="500"></canvas>
+<div id="menu">
+    <h1>🌌 مهمة النجاة</h1>
+    <p>هل تستطيع النجاة من النيازك؟</p>
 
-<div class="controls">
-<button id="right">⬅️</button>
-<button id="left">➡️</button>
+    <button id="start">🚀 ابدأ اللعب</button>
+    <br>
+    <button id="instructions">📖 طريقة اللعب</button>
+
+    <div id="help" class="hidden">
+        <p>
+            استخدم الزرين لتحريك السفينة يميناً ويساراً.
+            <br>
+            تجنب النيازك وحاول جمع أكبر عدد من النقاط!
+        </p>
+        <button id="back">رجوع</button>
+    </div>
+
+    <p id="finalScore"></p>
 </div>
 
-<button id="start">ابدأ اللعبة</button>
+<div id="gameArea" class="hidden">
+
+    <p>النقاط: <span id="score">0</span></p>
+
+    <canvas id="game" width="360" height="500"></canvas>
+
+    <div id="controls">
+        <button id="right">⬅️</button>
+        <button id="left">➡️</button>
+    </div>
+
+</div>
 
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
-let player = { x: 160, y: 425, w: 40, h: 40 };
+const menu = document.getElementById("menu");
+const gameArea = document.getElementById("gameArea");
+const controls = document.getElementById("controls");
+
+let player = {
+    x: 160,
+    y: 425,
+    w: 40,
+    h: 40
+};
+
 let rocks = [];
 let stars = [];
 let score = 0;
@@ -81,9 +146,21 @@ for (let i = 0; i < 45; i++) {
     });
 }
 
-function drawPlayer() {
-    ctx.save();
+function drawStars() {
+    ctx.fillStyle = "white";
 
+    stars.forEach(star => {
+        ctx.fillRect(star.x, star.y, 2, 2);
+        star.y += star.speed;
+
+        if (star.y > 500) {
+            star.y = 0;
+            star.x = Math.random() * 360;
+        }
+    });
+}
+
+function drawPlayer() {
     // لهب المحرك
     ctx.fillStyle = "#ff9d32";
     ctx.beginPath();
@@ -103,26 +180,10 @@ function drawPlayer() {
     ctx.fill();
 
     // نافذة السفينة
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = "white";
     ctx.beginPath();
     ctx.arc(player.x + 20, player.y + 19, 5, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.restore();
-}
-
-function drawStars() {
-    ctx.fillStyle = "white";
-
-    stars.forEach(star => {
-        ctx.fillRect(star.x, star.y, 2, 2);
-        star.y += star.speed;
-
-        if (star.y > 500) {
-            star.y = 0;
-            star.x = Math.random() * 360;
-        }
-    });
 }
 
 function drawRocks() {
@@ -140,16 +201,39 @@ function drawRocks() {
 }
 
 function startGame() {
-    if (animationId) cancelAnimationFrame(animationId);
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+    }
 
     player.x = 160;
     rocks = [];
     score = 0;
     running = true;
+    keys.left = false;
+    keys.right = false;
 
-    document.getElementById("score").textContent = 0;
+    document.getElementById("score").textContent = "0";
+    document.getElementById("finalScore").textContent = "";
+
+    menu.classList.add("hidden");
+    gameArea.classList.remove("hidden");
+    controls.style.display = "flex";
 
     loop();
+}
+
+function gameOver() {
+    running = false;
+    animationId = null;
+
+    keys.left = false;
+    keys.right = false;
+
+    gameArea.classList.add("hidden");
+    menu.classList.remove("hidden");
+
+    document.getElementById("finalScore").textContent =
+        "نتيجتك الأخيرة: " + score + " نقطة";
 }
 
 function loop() {
@@ -181,9 +265,7 @@ function loop() {
             player.y + 5 < r.y + 30 &&
             player.y + 35 > r.y
         ) {
-            running = false;
-            animationId = null;
-            alert("انتهت اللعبة! نقاطك: " + score);
+            gameOver();
             return;
         }
     }
@@ -214,6 +296,15 @@ control(document.getElementById("left"), "left");
 control(document.getElementById("right"), "right");
 
 document.getElementById("start").addEventListener("click", startGame);
+
+document.getElementById("instructions").addEventListener("click", () => {
+    document.getElementById("help").classList.remove("hidden");
+});
+
+document.getElementById("back").addEventListener("click", () => {
+    document.getElementById("help").classList.add("hidden");
+});
+
 </script>
 
 </body>

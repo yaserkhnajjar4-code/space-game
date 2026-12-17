@@ -1,0 +1,312 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مهمة النجاة</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #050816;
+    color: white;
+    font-family: Arial;
+    text-align: center;
+}
+
+h1, h2 { color: #55ddff; }
+
+canvas {
+    display: block;
+    margin: 10px auto;
+    background: #080d24;
+    border: 2px solid #285b91;
+    border-radius: 12px;
+    max-width: 100%;
+}
+
+button {
+    background: #176bba;
+    color: white;
+    border: 0;
+    padding: 14px 28px;
+    margin: 8px;
+    border-radius: 12px;
+    font-size: 19px;
+    cursor: pointer;
+    touch-action: none;
+}
+
+button:active {
+    background: #35aaff;
+}
+
+#menu {
+    margin: 25px auto;
+    padding: 25px 15px;
+    max-width: 360px;
+    border: 2px solid #285b91;
+    border-radius: 18px;
+    background: #0b1633;
+}
+
+#menu h1 {
+    font-size: 32px;
+}
+
+#menu p {
+    color: #c9eaff;
+    line-height: 1.8;
+}
+
+#controls {
+    display: none;
+    justify-content: center;
+    gap: 30px;
+}
+
+.hidden {
+    display: none !important;
+}
+
+#score {
+    font-size: 20px;
+    color: #55ddff;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🚀 مهمة النجاة</h1>
+
+<div id="menu">
+    <h1>🌌 مهمة النجاة</h1>
+    <p>هل تستطيع النجاة من النيازك؟</p>
+
+    <button id="start">🚀 ابدأ اللعب</button>
+    <br>
+    <button id="instructions">📖 طريقة اللعب</button>
+
+    <div id="help" class="hidden">
+        <p>
+            استخدم الزرين لتحريك السفينة يميناً ويساراً.
+            <br>
+            تجنب النيازك وحاول جمع أكبر عدد من النقاط!
+        </p>
+        <button id="back">رجوع</button>
+    </div>
+
+    <p id="finalScore"></p>
+</div>
+
+<div id="gameArea" class="hidden">
+
+    <p>النقاط: <span id="score">0</span></p>
+
+    <canvas id="game" width="360" height="500"></canvas>
+
+    <div id="controls">
+        <button id="right">⬅️</button>
+        <button id="left">➡️</button>
+    </div>
+
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const menu = document.getElementById("menu");
+const gameArea = document.getElementById("gameArea");
+const controls = document.getElementById("controls");
+
+let player = {
+    x: 160,
+    y: 425,
+    w: 40,
+    h: 40
+};
+
+let rocks = [];
+let stars = [];
+let score = 0;
+let running = false;
+let keys = {left:false, right:false};
+let animationId = null;
+
+for (let i = 0; i < 45; i++) {
+    stars.push({
+        x: Math.random() * 360,
+        y: Math.random() * 500,
+        speed: 0.5 + Math.random() * 1.5
+    });
+}
+
+function drawStars() {
+    ctx.fillStyle = "white";
+
+    stars.forEach(star => {
+        ctx.fillRect(star.x, star.y, 2, 2);
+        star.y += star.speed;
+
+        if (star.y > 500) {
+            star.y = 0;
+            star.x = Math.random() * 360;
+        }
+    });
+}
+
+function drawPlayer() {
+    // لهب المحرك
+    ctx.fillStyle = "#ff9d32";
+    ctx.beginPath();
+    ctx.moveTo(player.x + 13, player.y + 29);
+    ctx.lineTo(player.x + 20, player.y + 48);
+    ctx.lineTo(player.x + 27, player.y + 29);
+    ctx.fill();
+
+    // جسم السفينة
+    ctx.fillStyle = "#35d9ff";
+    ctx.beginPath();
+    ctx.moveTo(player.x + 20, player.y);
+    ctx.lineTo(player.x + 38, player.y + 38);
+    ctx.lineTo(player.x + 20, player.y + 30);
+    ctx.lineTo(player.x + 2, player.y + 38);
+    ctx.closePath();
+    ctx.fill();
+
+    // نافذة السفينة
+    ctx.fillStyle = "white";
+    ctx.beginPath();
+    ctx.arc(player.x + 20, player.y + 19, 5, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function drawRocks() {
+    rocks.forEach(r => {
+        ctx.fillStyle = "#a9a9b5";
+        ctx.beginPath();
+        ctx.arc(r.x + 15, r.y + 15, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#666677";
+        ctx.beginPath();
+        ctx.arc(r.x + 10, r.y + 10, 4, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+function startGame() {
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+    }
+
+    player.x = 160;
+    rocks = [];
+    score = 0;
+    running = true;
+    keys.left = false;
+    keys.right = false;
+
+    document.getElementById("score").textContent = "0";
+    document.getElementById("finalScore").textContent = "";
+
+    menu.classList.add("hidden");
+    gameArea.classList.remove("hidden");
+    controls.style.display = "flex";
+
+    loop();
+}
+
+function gameOver() {
+    running = false;
+    animationId = null;
+
+    keys.left = false;
+    keys.right = false;
+
+    gameArea.classList.add("hidden");
+    menu.classList.remove("hidden");
+
+    document.getElementById("finalScore").textContent =
+        "نتيجتك الأخيرة: " + score + " نقطة";
+}
+
+function loop() {
+    if (!running) return;
+
+    ctx.clearRect(0, 0, 360, 500);
+
+    drawStars();
+
+    if (keys.left) player.x -= 5;
+    if (keys.right) player.x += 5;
+
+    player.x = Math.max(0, Math.min(320, player.x));
+
+    if (Math.random() < 0.035) {
+        rocks.push({
+            x: Math.random() * 320,
+            y: -30
+        });
+    }
+
+    rocks.forEach(r => r.y += 3);
+    rocks = rocks.filter(r => r.y < 530);
+
+    for (let r of rocks) {
+        if (
+            player.x + 5 < r.x + 30 &&
+            player.x + 35 > r.x &&
+            player.y + 5 < r.y + 30 &&
+            player.y + 35 > r.y
+        ) {
+            gameOver();
+            return;
+        }
+    }
+
+    drawRocks();
+    drawPlayer();
+
+    score++;
+    document.getElementById("score").textContent = score;
+
+    animationId = requestAnimationFrame(loop);
+}
+
+function control(button, direction) {
+    button.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        keys[direction] = true;
+    });
+
+    ["pointerup", "pointerleave", "pointercancel"].forEach(event => {
+        button.addEventListener(event, () => {
+            keys[direction] = false;
+        });
+    });
+}
+
+control(document.getElementById("left"), "left");
+control(document.getElementById("right"), "right");
+
+document.getElementById("start").addEventListener("click", startGame);
+
+document.getElementById("instructions").addEventListener("click", () => {
+    document.getElementById("help").classList.remove("hidden");
+});
+
+document.getElementById("back").addEventListener("click", () => {
+    document.getElementById("help").classList.add("hidden");
+});
+
+</script>
+
+</body>
+</html>
+
